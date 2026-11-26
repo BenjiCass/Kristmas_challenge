@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quick phone check</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: calm, friendly, one task at a time
+IDEA: a pre-flight checklist card
+PICTURE: the checklist itself, ticks filling in
+COLOUR and TYPE: deep pine ground, warm white ink, one gold accent; Inter
+LAYOUT: single column, big thumb-zone buttons
+*/
+:root{--bg:#0f2a24;--card:#163a32;--ink:#f6f1e7;--muted:#b9c7bf;--gold:#f2c14e;--ok:#7ee0a1;--bad:#ff8a7a;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:34px;line-height:1.05;margin:0 0 8px;font-weight:800}
+.intro{color:var(--muted);margin:0 0 22px}
+.bar{height:10px;background:#0a1f1a;border-radius:99px;overflow:hidden;margin-bottom:24px}
+.bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .4s}
+.step{background:var(--card);border-radius:18px;padding:18px;margin-bottom:14px;border:2px solid transparent}
+.step.pass{border-color:var(--ok)}
+.step.fail{border-color:var(--bad)}
+.head{display:flex;gap:12px;align-items:center}
+.num{flex:none;width:36px;height:36px;border-radius:50%;background:#0a1f1a;display:grid;place-items:center;font-weight:800}
+.pass .num{background:var(--ok);color:#0f2a24}
+.fail .num{background:var(--bad);color:#0f2a24}
+h2{font-size:20px;margin:0}
+p{margin:8px 0 0}
+.status{font-weight:600;color:var(--muted);margin-top:10px}
+.pass .status{color:var(--ok)}
+.fail .status{color:var(--bad)}
+button,.btn{display:block;width:100%;min-height:56px;margin-top:12px;border:0;border-radius:14px;background:var(--gold);color:#1b1405;font:800 18px Inter,system-ui,sans-serif;text-align:center;text-decoration:none;line-height:56px;cursor:pointer}
+button:focus-visible,.btn:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+button.sec{background:#0a1f1a;color:var(--ink)}
+input[type=time]{width:100%;min-height:56px;margin-top:12px;font:600 20px Inter,system-ui,sans-serif;border-radius:14px;border:2px solid var(--muted);background:#0a1f1a;color:var(--ink);padding:0 14px}
+.timer{font-size:40px;font-weight:800;text-align:center;margin-top:10px;font-variant-numeric:tabular-nums}
+.final{background:var(--gold);color:#1b1405}
+.final .status{color:#1b1405}
+footer{text-align:center;margin-top:20px}
+footer button{background:none;color:var(--muted);font-weight:400;font-size:15px;min-height:44px;line-height:44px;text-decoration:underline}
+@keyframes pop{50%{transform:scale(1.03)}}
+.pass{animation:pop .3s}
+@media(prefers-reduced-motion:reduce){.pass{animation:none}.bar i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Quick phone check</h1>
+<p class="intro">Five quick tests, about three minutes. Go from top to bottom. The last button sends the results to Ben.</p>
+<div class="bar"><i id="bar"></i></div>
+
+<section class="step" id="s1">
+<div class="head"><span class="num">1</span><h2>Tap test</h2></div>
+<p>Tap the button below.</p>
+<button id="tapBtn">Tap me</button>
+<div class="status" id="st1">Waiting</div>
+</section>
+
+<section class="step" id="s2">
+<div class="head"><span class="num">2</span><h2>Time picker</h2></div>
+<p>Tap the box and choose any time.</p>
+<input type="time" id="timeIn" aria-label="Choose any time">
+<div class="status" id="st2">Waiting</div>
+</section>
+
+<section class="step" id="s3">
+<div class="head"><span class="num">3</span><h2>Memory test</h2></div>
+<p id="p3">Tap Save. Then close this tab completely, open the link again from WhatsApp, and come back here.</p>
+<button id="saveBtn">Save</button>
+<div class="status" id="st3">Waiting</div>
+</section>
+
+<section class="step" id="s4">
+<div class="head"><span class="num">4</span><h2>Timer test</h2></div>
+<p>Tap Start. Go to WhatsApp or another app for about a minute, then come back.</p>
+<div class="timer" id="timer">1:00</div>
+<button id="timerBtn">Start</button>
+<div class="status" id="st4">Waiting</div>
+</section>
+
+<section class="step final" id="s5">
+<div class="head"><span class="num">5</span><h2>Send results to Ben</h2></div>
+<p>This opens WhatsApp with the results written for you. Just press send.</p>
+<a class="btn" id="sendBtn" href="#" style="background:#0f2a24;color:var(--ink)">Send results on WhatsApp</a>
+<div class="status" id="st5">If Ben gets the message, WhatsApp works too.</div>
+</section>
+
+<footer><button id="resetBtn">Start the check again</button></footer>
+</main>
+
+<script>
+{
+const PHONE = '34652652850';
+const KEY = 'phonecheck_v1';
+const $ = id => document.getElementById(id);
+
+let storageOK = true;
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){storageOK=false;return {}}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(r))}catch(e){storageOK=false}}
+const r = load();
+
+function setStep(n, ok, msg){
+  const s = $('s'+n);
+  s.classList.remove('pass','fail');
+  s.classList.add(ok ? 'pass' : 'fail');
+  $('st'+n).textContent = msg;
+}
+function progress(){
+  const done = ['tap','time','memory','timer'].filter(k => r[k] === true).length;
+  $('bar').style.width = (done/4*100) + '%';
+}
+
+/* 1 Tap */
+$('tapBtn').addEventListener('click', () => {
+  try{ if (navigator.vibrate) navigator.vibrate(60) }catch(e){}
+  r.tap = true; save(); setStep(1, true, 'Working'); progress();
+});
+
+/* 2 Time picker */
+$('timeIn').addEventListener('change', e => {
+  if (e.target.value){ r.time = true; r.timeVal = e.target.value; save(); setStep(2, true, 'Working, you chose ' + e.target.value); progress(); }
+});
+
+/* 3 Memory */
+$('saveBtn').addEventListener('click', () => {
+  r.saved = Date.now(); r.memory = false; save();
+  if (!storageOK){ setStep(3, false, 'This phone blocked saving'); return; }
+  $('st3').textContent = 'Saved. Now close the tab and reopen the link.';
+});
+if (r.saved && r.memory !== true){
+  r.memory = true; save();
+}
+
+/* 4 Timer */
+let tick = null;
+function runTimer(){
+  clearInterval(tick);
+  tick = setInterval(() => {
+    const left = Math.max(0, r.timerEnd - Date.now());
+    const s = Math.ceil(left/1000);
+    $('timer').textContent = Math.floor(s/60) + ':' + String(s%60).padStart(2,'0');
+    if (left <= 0){
+      clearInterval(tick);
+      if (r.timer !== true){ r.timer = r.leftApp ? true : 'stayed'; save(); }
+      showTimer(); progress();
+    }
+  }, 250);
+}
+function showTimer(){
+  if (r.timer === true) setStep(4, true, 'Working, the clock kept going while you were away');
+  else if (r.timer === 'stayed') { $('st4').textContent = 'Timer finished, but you stayed on this page. Tap Start and try leaving the app.'; }
+}
+$('timerBtn').addEventListener('click', () => {
+  r.timerEnd = Date.now() + 60000; r.leftApp = false; r.timer = false; save();
+  $('st4').textContent = 'Running. Leave the app now and come back in a minute.';
+  runTimer();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && r.timerEnd && Date.now() < r.timerEnd){ r.leftApp = true; save(); }
+});
+if (r.timerEnd && r.timer !== true){
+  if (Date.now() >= r.timerEnd){ r.timer = r.leftApp ? true : 'stayed'; save(); }
+  else runTimer();
+}
+
+/* Restore states */
+if (r.tap) setStep(1, true, 'Working');
+if (r.time) { setStep(2, true, 'Working, you chose ' + r.timeVal); $('timeIn').value = r.timeVal; }
+if (r.memory === true) { setStep(3, true, 'Working, it remembered after reopening'); $('saveBtn').style.display='none'; }
+else if (r.saved) $('st3').textContent = 'Saved. Now close the tab and reopen the link.';
+if (!storageOK) setStep(3, false, 'This phone blocked saving');
+if (r.timerEnd && r.timer === true) $('timer').textContent = '0:00';
+showTimer();
+progress();
+
+/* 5 Send */
+function browserName(){
+  const u = navigator.userAgent;
+  const a = u.match(/Android\s([\d.]+)/);
+  const b = u.match(/SamsungBrowser\/([\d.]+)/) ? 'Samsung Internet ' + u.match(/SamsungBrowser\/([\d.]+)/)[1]
+          : u.match(/Firefox\/([\d.]+)/) ? 'Firefox ' + u.match(/Firefox\/([\d.]+)/)[1]
+          : u.match(/Chrome\/([\d.]+)/) ? 'Chrome ' + u.match(/Chrome\/([\d]+)/)[1]
+          : 'Other browser';
+  return (a ? 'Android ' + a[1] : 'Not Android') + ', ' + b;
+}
+function mark(v){ return v === true ? 'OK' : 'not done' }
+$('sendBtn').addEventListener('click', e => {
+  e.preventDefault();
+  const msg = 'Phone check results\n' +
+    'Phone: ' + browserName() + '\n' +
+    'Screen: ' + window.innerWidth + 'px wide\n' +
+    '1 Tap: ' + mark(r.tap) + '\n' +
+    '2 Time picker: ' + mark(r.time) + '\n' +
+    '3 Memory: ' + (storageOK ? mark(r.memory) : 'blocked') + '\n' +
+    '4 Timer: ' + mark(r.timer) + '\n' +
+    '5 WhatsApp: OK (you are reading this)';
+  window.location.href = 'https://wa.me/' + PHONE + '?text=' + encodeURIComponent(msg);
+});
+
+/* Reset */
+let armed = false;
+$('resetBtn').addEventListener('click', () => {
+  if (!armed){ armed = true; $('resetBtn').textContent = 'Tap again to confirm'; setTimeout(() => { armed = false; $('resetBtn').textContent = 'Start the check again'; }, 3000); return; }
+  try{ localStorage.removeItem(KEY) }catch(e){}
+  location.reload();
+});
+}
+</script>
+</body>
+</html>
